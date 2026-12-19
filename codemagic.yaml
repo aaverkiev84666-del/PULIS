@@ -1,0 +1,100 @@
+workflows:
+  android-apk:
+    name: Пульс — Android APK Build
+    max_build_duration: 30
+    environment:
+      node: 22
+      java: 21
+      vars:
+        # Optional: override with your published HTTPS URL in Codemagic Environment Variables
+        APP_SERVER_URL: "https://ais-pre-iswuh37jnmmdz6hkhrkela-929426032127.europe-west2.run.app"
+    scripts:
+      - name: Prepare isolated Capacitor Android project
+        script: |
+          rm -rf apk-build
+          mkdir -p apk-build/www
+          cp capacitor.config.json apk-build/capacitor.config.json
+          cp android-fallback/index.html apk-build/www/index.html
+          cp android-fallback/index.html apk-build/www/error.html
+          node -e '
+            const fs = require("fs");
+            const cfg = JSON.parse(fs.readFileSync("apk-build/capacitor.config.json", "utf8"));
+            if (process.env.APP_SERVER_URL && process.env.APP_SERVER_URL.startsWith("https://")) {
+              cfg.server.url = process.env.APP_SERVER_URL.trim();
+            }
+            fs.writeFileSync("apk-build/capacitor.config.json", JSON.stringify(cfg, null, 2));
+            console.log("APK target URL:", cfg.server.url);
+          '
+          cat > apk-build/package.json << 'EOF'
+          {
+            "name": "puls-android",
+            "private": true,
+            "version": "1.0.0",
+            "dependencies": {
+              "@capacitor/core": "^7.0.0",
+              "@capacitor/android": "^7.0.0"
+            },
+            "devDependencies": {
+              "@capacitor/cli": "^7.0.0"
+            }
+          }
+          EOF
+          cd apk-build
+          npm install --no-audit --no-fund
+          npx cap add android
+          npx cap sync android
+      - name: Generate minimal launcher icons
+        script: |
+          node scripts/generate-icons.mjs --android-res apk-build/android/app/src/main/res
+      - name: Configure Android SDK and Gradle
+        script: |
+          SDK_DIR="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          if [ -z "$SDK_DIR" ]; then
+            echo "ERROR: ANDROID_SDK_ROOT / ANDROID_HOME is not set"
+            exit 1
+          fi
+          echo "sdk.dir=$SDK_DIR" > apk-build/android/local.properties
+          chmod +x apk-build/android/gradlew
+      - name: Build Android APK
+        script: |
+          cd apk-build/android
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/puls-android.apk
+          ls -lh app/build/outputs/apk/debug/puls-android.apk
+    artifacts:
+      - apk-build/android/app/build/outputs/apk/debug/puls-android.apk
+
+  web-pwa-build:
+    name: Пульс — Web PWA Build
+    max_build_duration: 15
+    environment:
+      node: 22
+    scripts:
+      - name: Install dependencies
+        script: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund --legacy-peer-deps
+          fi
+      - name: TypeScript check
+        script: |
+          npm run lint
+      - name: Build production PWA bundle
+        script: |
+          npm run build
+      - name: Verify built output
+        script: |
+          node -v
+          test -f dist/index.html
+          test -f dist/manifest.webmanifest
+          test -f dist/sw.js
+          test -f dist/pwa-192x192.png
+          test -f dist/pwa-512x512.png
+          test -f dist/pwa-maskable-512x512.png
+          test -f dist/apple-touch-icon.png
+          node -e "const m=JSON.parse(require('fs').readFileSync('dist/manifest.webmanifest','utf8')); if(!m.name||!m.icons||m.icons.length<3) process.exit(1);"
+    artifacts:
+      - dist/**
+      - package.json
+      - server.ts

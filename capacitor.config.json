@@ -1,0 +1,17 @@
+{
+  "appId": "app.pulsmetrik.mobile",
+  "appName": "Пульс",
+  "webDir": "www",
+  "backgroundColor": "#090A0D",
+  "server": {
+    "url": "https://ais-pre-iswuh37jnmmdz6hkhrkela-929426032127.europe-west2.run.app",
+    "androidScheme": "https",
+    "cleartext": false,
+    "errorPath": "error.html"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "backgroundColor": "#090A0D"
+  }
+}

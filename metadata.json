@@ -1,0 +1,6 @@
+{
+  "name": "Пульс Метрик — VK и YouTube",
+  "description": "Панель мониторинга просмотров, лайков, комментариев и динамики роста публикаций ВКонтакте и видео на YouTube в реальном времени через официальные API.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
