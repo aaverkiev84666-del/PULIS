@@ -1,0 +1,82 @@
+workflows:
+  android-apk:
+    name: Пульс — Android APK Build
+    max_build_duration: 30
+    environment:
+      node: 22
+      java: 21
+    scripts:
+      - name: Install dependencies
+        script: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund --legacy-peer-deps
+          fi
+          npm install @capacitor/core@^7.0.0 @capacitor/android@^7.0.0 -D @capacitor/cli@^7.0.0 --no-audit --no-fund
+      - name: Build web app (dist)
+        script: |
+          npm run build
+          test -f dist/index.html
+      - name: Prepare Capacitor Android project
+        script: |
+          node -e '
+            const fs = require("fs");
+            const cfg = JSON.parse(fs.readFileSync("capacitor.config.json", "utf8"));
+            cfg.webDir = "dist";
+            if (cfg.server) delete cfg.server.url;
+            fs.writeFileSync("capacitor.config.json", JSON.stringify(cfg, null, 2));
+          '
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+      - name: Generate minimal launcher icons
+        script: |
+          node scripts/generate-icons.mjs --android-res android/app/src/main/res
+      - name: Configure Android SDK and Gradle
+        script: |
+          SDK_DIR="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          if [ -z "$SDK_DIR" ]; then
+            echo "ERROR: ANDROID_SDK_ROOT / ANDROID_HOME is not set"
+            exit 1
+          fi
+          echo "sdk.dir=$SDK_DIR" > android/local.properties
+          chmod +x android/gradlew
+      - name: Build Android APK
+        script: |
+          cd android
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/puls-android.apk
+          ls -lh app/build/outputs/apk/debug/puls-android.apk
+    artifacts:
+      - android/app/build/outputs/apk/debug/puls-android.apk
+
+  web-pwa-build:
+    name: Пульс — Web PWA Build
+    max_build_duration: 15
+    environment:
+      node: 22
+    scripts:
+      - name: Install dependencies
+        script: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund --legacy-peer-deps
+          fi
+      - name: Build production PWA bundle
+        script: |
+          npm run build
+      - name: Verify built output
+        script: |
+          node -v
+          test -f dist/index.html
+          test -f dist/manifest.webmanifest
+          test -f dist/sw.js
+          test -f dist/pwa-192x192.png
+          test -f dist/pwa-512x512.png
+          test -f dist/pwa-maskable-512x512.png
+          test -f dist/apple-touch-icon.png
+    artifacts:
+      - dist/**
