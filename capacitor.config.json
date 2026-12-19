@@ -1,0 +1,14 @@
+{
+  "appId": "app.pulsmetrik.mobile",
+  "appName": "Пульс",
+  "webDir": "dist",
+  "backgroundColor": "#090A0D",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "backgroundColor": "#090A0D"
+  }
+}
